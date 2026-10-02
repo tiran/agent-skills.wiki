@@ -9,19 +9,16 @@ extensions stand on two separate stability efforts:
   (`Py_LIMITED_API`), so one wheel works across CPython versions. These are
   independent: a package can adopt either, both, or neither.
 
-Status values in the **Torch stable ABI** column:
+Marker legend (the first symbol in the **Torch stable ABI** and **Python abi3**
+cells):
 
-- `yes >= X` -- adopted; `X` is the package version where the migration landed.
-- `pending/WIP` -- actively adopting stable shims in code (merged or open PR
-  using `torch::stable` / `STABLE_TORCH_LIBRARY`), possibly partial, gated, or
-  unreleased.
-- `no` -- still built against the unstable libtorch C++ API (an open request or
-  a prerequisite refactor does not count as adoption).
-- `n/a (no libtorch)` -- framework-agnostic; interops with Torch tensors
-  without linking libtorch at all (ctypes, DLPack, TVM FFI), so Torch upgrades
-  do not break it.
+- ✅ adopted (`>=X` marks the version where it landed)
+- 🟡 `partial` -- some compiled parts use the stable shims in a release, others do not
+- 🚧 `WIP` -- migration in code (open or merged PR), not in a default/released build yet
+- ❌ `no` -- still on the unstable libtorch C++ API
+- ➖ `n/a` -- torch itself, or a framework-agnostic package that never links libtorch
 
-> Last verified: 2026-10-01. Versions and migration status move quickly; treat
+> Last verified: 2026-10-02. Versions and migration status move quickly; treat
 > this as a point-in-time snapshot and follow the linked PRs/issues for the
 > current state. Run `torch-abi-audit <package>` to check an installed build
 > directly.
@@ -29,42 +26,50 @@ Status values in the **Torch stable ABI** column:
 ## Overview
 
 The package name links to its detail section below; the version links to PyPI
-(plain text where the package is not published on PyPI).
+(plain text where the package is not published on PyPI). The **Python abi3**
+cell shows the Limited-API floor in wheel notation (e.g. `cp39` = one
+`cp39-abi3` wheel that loads on CPython 3.9+). The **Downstream** column shows
+whether Red Hat ships the package in its RHOAI 3.6 build indexes (✅ when
+present in the
+[CUDA](https://packages.redhat.com/api/pypi/public-rhai/rhoai/3.6/cuda13.0-ubi9-test/simple/)
+or
+[ROCm](https://packages.redhat.com/api/pypi/public-rhai/rhoai/3.6/rocm7.14-ubi9-test/simple/)
+index; checked 2026-10-02, where aiter ships as `amd-aiter`).
 
-| Package | Torch stable ABI | Python abi3 | Latest | Released |
-|---------|------------------|-------------|--------|----------|
-| [aiter](#aiter) | no | no | v0.1.24 | 2026-09-28 |
-| [amd-quark](#amd-quark) | yes >= 0.12 | n/a (pure-Python wheel) | [0.13](https://pypi.org/project/amd-quark/) | 2026-09-28 |
-| [apex](#apex) | no | no | 26.09 | 2026-09-23 |
-| [bitsandbytes](#bitsandbytes) | n/a (no libtorch) | n/a (no C-ext) | [0.50.2](https://pypi.org/project/bitsandbytes/) | 2026-08-27 |
-| [causal-conv1d](#causal-conv1d) | pending/WIP | no | [1.7.0](https://pypi.org/project/causal-conv1d/) | 2026-08-20 |
-| [DeepEP](#deepep) | no | no | v1.2.1 | 2025-09-16 |
-| [DeepGEMM](#deepgemm) | no | no | v2.1.1.post3 | 2025-10-15 |
-| [DeepSpeed](#deepspeed) | no | no | [0.19.7](https://pypi.org/project/deepspeed/) | 2026-09-16 |
-| [detectron2](#detectron2) | no | no | 0.6 | 2021-11-15 `*` |
-| [fast-hadamard-transform](#fast-hadamard-transform) | no | no | [1.1.0](https://pypi.org/project/fast-hadamard-transform/) | 2026-03-10 |
-| [flash-attn](#flash-attn) | pending/WIP (FA-3 only) | partial | [2.8.3.post1](https://pypi.org/project/flash-attn/) | 2026-06-11 |
-| [FlashInfer](#flashinfer) | n/a (no libtorch) | n/a (no C-ext) | [0.7.0.post1](https://pypi.org/project/flashinfer-python/) | 2026-09-29 |
-| [FlashMLA](#flashmla) | no | no | git only | 2026-09-30 |
-| [kvcached](#kvcached) | pending/WIP (unreleased) | no | [0.1.5](https://pypi.org/project/kvcached/) | 2026-04-07 |
-| [mamba-ssm](#mamba-ssm) | pending/WIP | no | [2.3.2.post1](https://pypi.org/project/mamba-ssm/) | 2026-05-09 |
-| [NATTEN](#natten) | no | no | [0.21.7](https://pypi.org/project/natten/) | 2026-07-26 |
-| [pplx-kernels](#pplx-kernels) | no | yes (3.9+) | 0.0.1 | 2025-11-07 |
-| [pyg-lib](#pyg-lib) | no | no | 0.9.0 | 2026-09-04 |
-| [sgl-kernel](#sgl-kernel) | no | no | [0.3.21](https://pypi.org/project/sgl-kernel/) | 2026-01-15 |
-| [torch](#torch) | n/a (is libtorch) | no | [2.14.1](https://pypi.org/project/torch/) | 2026-09-30 |
-| [torch-scatter](#torch-scatter) | no | no | [2.1.2](https://pypi.org/project/torch-scatter/) | 2023-10-06 `*` |
-| [torch-sparse](#torch-sparse) | no | no | [0.6.18](https://pypi.org/project/torch-sparse/) | 2023-10-06 `*` |
-| [torchao](#torchao) | pending/WIP (partial) | yes (3.10+) | [0.18.0](https://pypi.org/project/torchao/) | 2026-08-03 |
-| [torchaudio](#torchaudio) | yes >= 2.10.0 | no | [2.11.0](https://pypi.org/project/torchaudio/) | 2026-03-23 |
-| [torchcodec](#torchcodec) | yes >= 0.12.0 | no | [0.17.0](https://pypi.org/project/torchcodec/) | 2026-09-30 |
-| [torchvision](#torchvision) | yes >= 0.29.0 | no | [0.29.1](https://pypi.org/project/torchvision/) | 2026-09-30 |
-| [TransformerEngine](#transformerengine) | pending/WIP | no | [2.19.0](https://pypi.org/project/transformer-engine/) | 2026-09-11 |
-| [vLLM](#vllm) | pending/WIP | yes (3.8+) | [0.30.0](https://pypi.org/project/vllm/) | 2026-09-22 |
-| [xformers](#xformers) | yes >= 0.0.34 | yes | [0.0.35](https://pypi.org/project/xformers/) | 2026-02-20 |
-| [zentorch](#zentorch) | pending/WIP | no | [2.14.0.0](https://pypi.org/project/zentorch/) | 2026-09-16 |
+| Package | Torch stable ABI | Python abi3 | Downstream | Latest | Released |
+|---------|------------------|-------------|------------|--------|----------|
+| [aiter](#aiter) | ❌ no | ❌ no | ✅ | v0.1.24 | 2026-09-28 |
+| [amd-quark](#amd-quark) | ✅ 0.12+ | ➖ n/a | ✅ | [0.13](https://pypi.org/project/amd-quark/) | 2026-09-28 |
+| [apex](#apex) | ❌ no | ❌ no | ❌ | 26.09 | 2026-09-23 |
+| [bitsandbytes](#bitsandbytes) | ➖ n/a | ➖ n/a | ✅ | [0.50.2](https://pypi.org/project/bitsandbytes/) | 2026-08-27 |
+| [causal-conv1d](#causal-conv1d) | 🚧 WIP | ❌ no | ✅ | [1.7.0](https://pypi.org/project/causal-conv1d/) | 2026-08-20 |
+| [DeepEP](#deepep) | ❌ no | ❌ no | ✅ | v1.2.1 | 2025-09-16 |
+| [DeepGEMM](#deepgemm) | ❌ no | ❌ no | ✅ | v2.1.1.post3 | 2025-10-15 |
+| [DeepSpeed](#deepspeed) | ❌ no | ❌ no | ✅ | [0.19.7](https://pypi.org/project/deepspeed/) | 2026-09-16 |
+| [detectron2](#detectron2) | ❌ no | ❌ no | ✅ | 0.6 | 2021-11-15 ⚠️ |
+| [fast-hadamard-transform](#fast-hadamard-transform) | ❌ no | ❌ no | ❌ | [1.1.0](https://pypi.org/project/fast-hadamard-transform/) | 2026-03-10 |
+| [flash-attn](#flash-attn) | 🟡 partial | 🟡 cp310 | ✅ | [2.8.3.post1](https://pypi.org/project/flash-attn/) | 2026-06-11 |
+| [FlashInfer](#flashinfer) | ➖ n/a | ➖ n/a | ✅ | [0.7.0.post1](https://pypi.org/project/flashinfer-python/) | 2026-09-29 |
+| [FlashMLA](#flashmla) | ❌ no | ❌ no | ❌ | git only | 2026-09-30 |
+| [kvcached](#kvcached) | 🚧 WIP | ❌ no | ✅ | [0.1.5](https://pypi.org/project/kvcached/) | 2026-04-07 |
+| [mamba-ssm](#mamba-ssm) | 🚧 WIP | ❌ no | ✅ | [2.3.2.post1](https://pypi.org/project/mamba-ssm/) | 2026-05-09 |
+| [NATTEN](#natten) | ❌ no | ❌ no | ❌ | [0.21.7](https://pypi.org/project/natten/) | 2026-07-26 |
+| [pplx-kernels](#pplx-kernels) | ❌ no | ✅ cp39 | ✅ | 0.0.1 | 2025-11-07 |
+| [pyg-lib](#pyg-lib) | ❌ no | ❌ no | ❌ | 0.9.0 | 2026-09-04 |
+| [sgl-kernel](#sgl-kernel) | ❌ no | ❌ no | ❌ | [0.3.21](https://pypi.org/project/sgl-kernel/) | 2026-01-15 |
+| [torch](#torch) | ➖ n/a | ❌ no | ✅ | [2.14.1](https://pypi.org/project/torch/) | 2026-09-30 |
+| [torch-scatter](#torch-scatter) | ❌ no | ❌ no | ❌ | [2.1.2](https://pypi.org/project/torch-scatter/) | 2023-10-06 ⚠️ |
+| [torch-sparse](#torch-sparse) | ❌ no | ❌ no | ❌ | [0.6.18](https://pypi.org/project/torch-sparse/) | 2023-10-06 ⚠️ |
+| [torchao](#torchao) | 🟡 partial | ✅ cp310 | ✅ | [0.18.0](https://pypi.org/project/torchao/) | 2026-08-03 |
+| [torchaudio](#torchaudio) | ✅ 2.10+ | ❌ no | ✅ | [2.11.0](https://pypi.org/project/torchaudio/) | 2026-03-23 |
+| [torchcodec](#torchcodec) | ✅ 0.12+ | ❌ no | ✅ | [0.17.0](https://pypi.org/project/torchcodec/) | 2026-09-30 |
+| [torchvision](#torchvision) | ✅ 0.29+ | ❌ no | ✅ | [0.29.1](https://pypi.org/project/torchvision/) | 2026-09-30 |
+| [TransformerEngine](#transformerengine) | 🚧 WIP | ❌ no | ❌ | [2.19.0](https://pypi.org/project/transformer-engine/) | 2026-09-11 |
+| [vLLM](#vllm) | 🟡 partial | ✅ cp38 | ✅ | [0.30.0](https://pypi.org/project/vllm/) | 2026-09-22 |
+| [xformers](#xformers) | ✅ 0.0.34+ | ✅ cp39 | ✅ | [0.0.35](https://pypi.org/project/xformers/) | 2026-02-20 |
+| [zentorch](#zentorch) | 🚧 WIP | ❌ no | ❌ | [2.14.0.0](https://pypi.org/project/zentorch/) | 2026-09-16 |
 
-`*` marks a package whose latest release predates 2025 (likely unmaintained or
+⚠️ marks a package whose latest release predates 2025 (likely unmaintained or
 not tracking recent Torch releases).
 
 ## PyTorch itself
@@ -202,7 +207,7 @@ default/released build.
 
 > Causal depthwise conv1d in CUDA, with a PyTorch interface.
 
-- **Torch stable ABI:** pending/WIP
+- **Torch stable ABI:** WIP
 - **Python abi3:** no (main builds per-Python extensions; PyPI ships sdist)
 - **Latest:** 1.7.0 (2026-08-20)
 - **Bindings:** pybind11 on main (`PYBIND11_MODULE`); PR #123 rewrites the
@@ -222,7 +227,7 @@ unstable libtorch.
 > Fast and memory-efficient exact attention (FlashAttention) CUDA/ROCm
 > extension for PyTorch.
 
-- **Torch stable ABI:** pending/WIP (FA-3 / Hopper path only)
+- **Torch stable ABI:** partial (FA-3 / Hopper path only)
 - **Python abi3:** partial -- the Hopper stable build is `cp310-abi3`; the main
   FA2 extension is per-Python. (PyPI ships sdist only.)
 - **Latest:** 2.8.3.post1 (2026-06-11)
@@ -245,7 +250,7 @@ wheel; open PRs #2688/#2691 extend it to a dropout-disabled FA2 path.
 > A KV cache management system supporting on-demand KV cache allocation for
 > LLMs with GPU virtual memory.
 
-- **Torch stable ABI:** pending/WIP (merged to main, not yet released)
+- **Torch stable ABI:** WIP (merged to main, not yet released)
 - **Python abi3:** no (sdist-only; the `kvcached._C` extension still embeds
   per-Python pybind11 classes)
 - **Latest:** 0.1.5 (2026-04-07) -- predates the migration merge.
@@ -265,7 +270,7 @@ older than the merge, so no release ships it yet.
 
 > Mamba state-space model -- selective-scan CUDA extension for PyTorch.
 
-- **Torch stable ABI:** pending/WIP
+- **Torch stable ABI:** WIP
 - **Python abi3:** no (per-Python pybind11; PyPI ships sdist)
 - **Latest:** 2.3.2.post1 (2026-05-09)
 - **Bindings:** pybind11 on main (`PYBIND11_MODULE`); PR #1042 rewrites
@@ -284,7 +289,7 @@ the stable ABI and would close tracking issue #813.
 
 > Package for applying ao (architecture optimization) techniques to GPU models.
 
-- **Torch stable ABI:** pending/WIP (partial) -- first stable modules landed in
+- **Torch stable ABI:** partial -- first stable modules landed in
   0.16.0; select CUDA / MXFP8 / CUTLASS kernels use `STABLE_TORCH_LIBRARY`, but
   the bulk of ops (incl. CPU kernels) are still on `TORCH_LIBRARY`.
 - **Python abi3:** yes (3.10+) -- `torchao._C` is built with `Py_LIMITED_API`;
@@ -311,7 +316,7 @@ the CPU / `TORCH_LIBRARY` ops remain version-locked.
 > A library for accelerating Transformer models on NVIDIA GPUs, including FP8
 > and FP4 precision.
 
-- **Torch stable ABI:** pending/WIP (gated behind `NVTE_TORCH_STABLE_ABI`, not
+- **Torch stable ABI:** WIP (gated behind `NVTE_TORCH_STABLE_ABI`, not
   default; full migration targeted for TE 3.0)
 - **Python abi3:** no
 - **Latest:** 2.19.0 (2026-09-11)
@@ -332,7 +337,7 @@ gated on a minimum-Torch bump for TE 3.0.
 
 > A high-throughput and memory-efficient inference and serving engine for LLMs.
 
-- **Torch stable ABI:** pending/WIP (parallel `_C_stable_libtorch` +
+- **Torch stable ABI:** partial (parallel `_C_stable_libtorch` +
   `_moe_C_stable_libtorch` extensions alongside the legacy `_C`)
 - **Python abi3:** yes (3.8+) -- 0.30.0 ships `cp38-abi3` wheels.
 - **Latest:** 0.30.0 (2026-09-22)
@@ -355,7 +360,7 @@ already done.
 
 > A PyTorch extension for AMD EPYC CPUs (the ZenDNN plugin).
 
-- **Torch stable ABI:** pending/WIP -- an opt-in `libzentorch_stable.so`
+- **Torch stable ABI:** WIP -- an opt-in `libzentorch_stable.so`
   (`ZENTORCH_STABLE_ABI_LIB_BUILD` / `--stable`); a per-op migration with some
   ops (CausalAttentionMask, GDN_ops, Sdpa_ref) not yet portable.
 - **Python abi3:** no (per-Python wheels cp310..cp314)
